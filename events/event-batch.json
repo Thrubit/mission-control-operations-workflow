@@ -1,0 +1,28 @@
+{
+  "spacecraftTelemetryBatch": [
+    {
+      "spacecraftId": "SC-ARIES-1",
+      "missionId": "ARIES-1-OPS",
+      "missionPhase": "ON_STATION",
+      "telemetrySource": "GS-SANTIAGO",
+      "orbitEpoch": "2026-04-25T09:00:00Z",
+      "missionDaysSinceLaunch": 820
+    },
+    {
+      "spacecraftId": "SC-LIBRA-6",
+      "missionId": "LIBRA-6-OPS",
+      "missionPhase": "ORBIT_RAISING",
+      "telemetrySource": "GS-PERTH",
+      "orbitEpoch": "2026-04-25T09:15:00Z",
+      "missionDaysSinceLaunch": 12
+    },
+    {
+      "spacecraftId": "SC-CASSINI-B",
+      "missionId": "CASSINI-B-OPS",
+      "missionPhase": "STATION_KEEPING",
+      "telemetrySource": "GS-FUCINO",
+      "orbitEpoch": "2026-04-25T09:30:00Z",
+      "missionDaysSinceLaunch": 1200
+    }
+  ]
+}

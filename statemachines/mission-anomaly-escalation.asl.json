@@ -1,0 +1,99 @@
+{
+  "Comment": "Mission Anomaly Escalation - emergency response to critical in-orbit events",
+  "StartAt": "SetAnomalyEscalationMetadata",
+  "States": {
+    "SetAnomalyEscalationMetadata": {
+      "Type": "Pass",
+      "Parameters": {
+        "escalationId.$": "States.Format('MCO-ESC-{}', $$.Execution.Name)",
+        "anomalyType.$": "$.anomalyType",
+        "originalMissionState.$": "$",
+        "escalatedAt.$": "$$.Execution.StartTime"
+      },
+      "ResultPath": "$.anomalyEscalation",
+      "Next": "ReIngestTelemetry"
+    },
+    "ReIngestTelemetry": {
+      "Type": "Task",
+      "Resource": "${IngestTelemetryFunctionArn}",
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 3, "MaxAttempts": 3 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "AnomalyEscalationFailed" }],
+      "Next": "WaitForGroundContact"
+    },
+    "WaitForGroundContact": {
+      "Type": "Wait",
+      "Seconds": 5,
+      "Next": "AssessAndCommand"
+    },
+    "AssessAndCommand": {
+      "Type": "Parallel",
+      "Branches": [
+        {
+          "StartAt": "ReAssessHealth",
+          "States": {
+            "ReAssessHealth": {
+              "Type": "Task",
+              "Resource": "${AssessSpacecraftHealthFunctionArn}",
+              "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2 }],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "UploadRecoveryCommands",
+          "States": {
+            "UploadRecoveryCommands": {
+              "Type": "Task",
+              "Resource": "${UploadMissionCommandsFunctionArn}",
+              "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2 }],
+              "End": true
+            }
+          }
+        }
+      ],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "AnomalyEscalationFailed" }],
+      "Next": "MonitorRecovery"
+    },
+    "MonitorRecovery": {
+      "Type": "Task",
+      "Resource": "${MonitorMissionPhaseFunctionArn}",
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "AnomalyEscalationFailed" }],
+      "Next": "GenerateAnomalyReport"
+    },
+    "GenerateAnomalyReport": {
+      "Type": "Task",
+      "Resource": "${GenerateMissionReportFunctionArn}",
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "AnomalyEscalationFailed" }],
+      "Next": "EvaluateAnomalyResolution"
+    },
+    "EvaluateAnomalyResolution": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.spacecraftHealth",
+          "StringEquals": "NOMINAL",
+          "Next": "AnomalyResolved"
+        },
+        {
+          "Variable": "$.spacecraftHealth",
+          "StringEquals": "DEGRADED",
+          "Next": "AnomalyPartiallyResolved"
+        }
+      ],
+      "Default": "AnomalyEscalationFailed"
+    },
+    "AnomalyResolved": {
+      "Type": "Succeed"
+    },
+    "AnomalyPartiallyResolved": {
+      "Type": "Succeed"
+    },
+    "AnomalyEscalationFailed": {
+      "Type": "Fail",
+      "Error": "MissionAnomalyUnresolved",
+      "Cause": "Mission control anomaly escalation could not restore spacecraft health"
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "spacecraftId": "SC-TRITON-8",
+  "missionId": "TRITON-8-OPS",
+  "missionPhase": "EARLY_ORBIT",
+  "telemetrySource": "GS-DONGARA",
+  "orbitEpoch": "2026-04-25T11:05:00Z"
+}

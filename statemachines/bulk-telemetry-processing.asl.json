@@ -1,0 +1,58 @@
+{
+  "Comment": "Bulk Telemetry Processing - process telemetry from multiple spacecraft simultaneously",
+  "StartAt": "ProcessSpacecraftTelemetry",
+  "States": {
+    "ProcessSpacecraftTelemetry": {
+      "Type": "Map",
+      "ItemsPath": "$.spacecraftTelemetryBatch",
+      "MaxConcurrency": 3,
+      "ItemProcessor": {
+        "ProcessorConfig": { "Mode": "INLINE" },
+        "StartAt": "IngestTelemetry",
+        "States": {
+          "IngestTelemetry": {
+            "Type": "Task",
+            "Resource": "${IngestTelemetryFunctionArn}",
+            "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2 }],
+            "Next": "HealthAndMonitor"
+          },
+          "HealthAndMonitor": {
+            "Type": "Parallel",
+            "Branches": [
+              {
+                "StartAt": "AssessHealth",
+                "States": {
+                  "AssessHealth": {
+                    "Type": "Task",
+                    "Resource": "${AssessSpacecraftHealthFunctionArn}",
+                    "End": true
+                  }
+                }
+              },
+              {
+                "StartAt": "MonitorPhase",
+                "States": {
+                  "MonitorPhase": {
+                    "Type": "Task",
+                    "Resource": "${MonitorMissionPhaseFunctionArn}",
+                    "End": true
+                  }
+                }
+              }
+            ],
+            "Next": "GenerateReport"
+          },
+          "GenerateReport": {
+            "Type": "Task",
+            "Resource": "${GenerateMissionReportFunctionArn}",
+            "End": true
+          }
+        }
+      },
+      "Next": "BulkTelemetryComplete"
+    },
+    "BulkTelemetryComplete": {
+      "Type": "Succeed"
+    }
+  }
+}

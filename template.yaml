@@ -1,0 +1,133 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Aerospace Mission Control Operations Workflow
+
+Globals:
+  Function:
+    Runtime: nodejs18.x
+    Timeout: 10
+    CodeUri: lambdas/
+
+Resources:
+
+  IngestTelemetryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: ingest-telemetry.handler
+
+  AssessSpacecraftHealthFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: assess-spacecraft-health.handler
+
+  PlanOrbitalManeuverFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: plan-orbital-maneuver.handler
+
+  ScheduleGroundContactFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: schedule-ground-contact.handler
+
+  UploadMissionCommandsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: upload-mission-commands.handler
+
+  MonitorMissionPhaseFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: monitor-mission-phase.handler
+
+  GenerateMissionReportFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: generate-mission-report.handler
+
+  MissionControlPipeline:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Description: End-to-end mission control operations pipeline. Ingests and validates spacecraft telemetry, assesses overall spacecraft health across all subsystems, plans any required orbital maneuvers, schedules the next ground station contact window, uploads the queued mission command sequence, monitors the active mission phase for anomalies, and generates the operational mission report.
+      DefinitionUri: statemachines/mission-control-pipeline.asl.json
+      DefinitionSubstitutions:
+        IngestTelemetryFunctionArn: !GetAtt IngestTelemetryFunction.Arn
+        AssessSpacecraftHealthFunctionArn: !GetAtt AssessSpacecraftHealthFunction.Arn
+        PlanOrbitalManeuverFunctionArn: !GetAtt PlanOrbitalManeuverFunction.Arn
+        ScheduleGroundContactFunctionArn: !GetAtt ScheduleGroundContactFunction.Arn
+        UploadMissionCommandsFunctionArn: !GetAtt UploadMissionCommandsFunction.Arn
+        MonitorMissionPhaseFunctionArn: !GetAtt MonitorMissionPhaseFunction.Arn
+        GenerateMissionReportFunctionArn: !GetAtt GenerateMissionReportFunction.Arn
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref IngestTelemetryFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref AssessSpacecraftHealthFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref PlanOrbitalManeuverFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref ScheduleGroundContactFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref UploadMissionCommandsFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref MonitorMissionPhaseFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref GenerateMissionReportFunction
+
+  BulkTelemetryProcessing:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Description: Processes a batch of spacecraft telemetry frames concurrently using a Map state with a maximum concurrency of 3. Each telemetry packet is independently ingested, assessed for health deviations, and mission-phase-monitored before batch report generation.
+      DefinitionUri: statemachines/bulk-telemetry-processing.asl.json
+      DefinitionSubstitutions:
+        IngestTelemetryFunctionArn: !GetAtt IngestTelemetryFunction.Arn
+        AssessSpacecraftHealthFunctionArn: !GetAtt AssessSpacecraftHealthFunction.Arn
+        MonitorMissionPhaseFunctionArn: !GetAtt MonitorMissionPhaseFunction.Arn
+        GenerateMissionReportFunctionArn: !GetAtt GenerateMissionReportFunction.Arn
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref IngestTelemetryFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref AssessSpacecraftHealthFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref MonitorMissionPhaseFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref GenerateMissionReportFunction
+
+  MissionAnomalyEscalation:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Description: Anomaly escalation workflow triggered by out-of-limit telemetry or system fault detection. Re-ingests the anomaly telemetry, performs a full health assessment, enforces a Wait state for flight dynamics team review, uploads corrective command sequences in a Parallel state alongside ongoing mission monitoring, and generates a formal anomaly report.
+      DefinitionUri: statemachines/mission-anomaly-escalation.asl.json
+      DefinitionSubstitutions:
+        IngestTelemetryFunctionArn: !GetAtt IngestTelemetryFunction.Arn
+        AssessSpacecraftHealthFunctionArn: !GetAtt AssessSpacecraftHealthFunction.Arn
+        UploadMissionCommandsFunctionArn: !GetAtt UploadMissionCommandsFunction.Arn
+        MonitorMissionPhaseFunctionArn: !GetAtt MonitorMissionPhaseFunction.Arn
+        GenerateMissionReportFunctionArn: !GetAtt GenerateMissionReportFunction.Arn
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref IngestTelemetryFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref AssessSpacecraftHealthFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref UploadMissionCommandsFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref MonitorMissionPhaseFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref GenerateMissionReportFunction
+
+  ExpressHealthStatusCheck:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Description: Express spacecraft health status check. Ingests the latest telemetry frame and immediately assesses all spacecraft subsystems for out-of-limit parameters, returning a real-time health classification to support mission-critical go or no-go decisions.
+      DefinitionUri: statemachines/express-health-status-check.asl.json
+      Type: EXPRESS
+      DefinitionSubstitutions:
+        IngestTelemetryFunctionArn: !GetAtt IngestTelemetryFunction.Arn
+        AssessSpacecraftHealthFunctionArn: !GetAtt AssessSpacecraftHealthFunction.Arn
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref IngestTelemetryFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref AssessSpacecraftHealthFunction

@@ -1,0 +1,9 @@
+{
+  "spacecraftId": "SC-PEGASUS-4",
+  "missionId": "PEGASUS-4-OPS",
+  "missionPhase": "PAYLOAD_OPS",
+  "telemetrySource": "GS-SVALBARD",
+  "orbitEpoch": "2026-04-25T08:00:00Z",
+  "nextMissionPhase": "STATION_KEEPING",
+  "missionDaysSinceLaunch": 142
+}

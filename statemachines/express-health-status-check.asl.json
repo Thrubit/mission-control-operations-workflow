@@ -1,0 +1,68 @@
+{
+  "Comment": "Express Health Status Check - rapid spacecraft health assessment on each contact pass",
+  "StartAt": "SetHealthCheckContext",
+  "States": {
+    "SetHealthCheckContext": {
+      "Type": "Pass",
+      "Parameters": {
+        "healthCheckId.$": "States.Format('HLT-{}', $$.Execution.Name)",
+        "spacecraftId.$": "$.spacecraftId",
+        "missionPhase.$": "$.missionPhase",
+        "originalRequest.$": "$"
+      },
+      "ResultPath": "$.healthCheckContext",
+      "Next": "IngestTelemetry"
+    },
+    "IngestTelemetry": {
+      "Type": "Task",
+      "Resource": "${IngestTelemetryFunctionArn}",
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 1, "MaxAttempts": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "HealthCheckFailed" }],
+      "Next": "AssessSpacecraftHealth"
+    },
+    "AssessSpacecraftHealth": {
+      "Type": "Task",
+      "Resource": "${AssessSpacecraftHealthFunctionArn}",
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 1, "MaxAttempts": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "HealthCheckFailed" }],
+      "Next": "WaitForConfirmation"
+    },
+    "WaitForConfirmation": {
+      "Type": "Wait",
+      "Seconds": 2,
+      "Next": "EvaluateHealth"
+    },
+    "EvaluateHealth": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.spacecraftHealth",
+          "StringEquals": "NOMINAL",
+          "Next": "SpacecraftNominal"
+        },
+        {
+          "Variable": "$.spacecraftHealth",
+          "StringEquals": "CRITICAL",
+          "Next": "SpacecraftCritical"
+        }
+      ],
+      "Default": "SpacecraftDegraded"
+    },
+    "SpacecraftNominal": {
+      "Type": "Succeed"
+    },
+    "SpacecraftDegraded": {
+      "Type": "Succeed"
+    },
+    "SpacecraftCritical": {
+      "Type": "Fail",
+      "Error": "SpacecraftCritical",
+      "Cause": "Spacecraft health is critical — immediate anomaly response required"
+    },
+    "HealthCheckFailed": {
+      "Type": "Fail",
+      "Error": "HealthCheckError",
+      "Cause": "Express health status check could not complete"
+    }
+  }
+}

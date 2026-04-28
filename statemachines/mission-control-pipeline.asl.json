@@ -1,0 +1,78 @@
+{
+  "Comment": "Mission Control Pipeline - telemetry ingestion through mission report",
+  "StartAt": "IngestTelemetry",
+  "States": {
+    "IngestTelemetry": {
+      "Type": "Task",
+      "Resource": "${IngestTelemetryFunctionArn}",
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "MissionControlFailed" }],
+      "Next": "HealthAndManeuver"
+    },
+    "HealthAndManeuver": {
+      "Type": "Parallel",
+      "Branches": [
+        {
+          "StartAt": "AssessSpacecraftHealth",
+          "States": {
+            "AssessSpacecraftHealth": {
+              "Type": "Task",
+              "Resource": "${AssessSpacecraftHealthFunctionArn}",
+              "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2 }],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "PlanOrbitalManeuver",
+          "States": {
+            "PlanOrbitalManeuver": {
+              "Type": "Task",
+              "Resource": "${PlanOrbitalManeuverFunctionArn}",
+              "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2 }],
+              "End": true
+            }
+          }
+        }
+      ],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "MissionControlFailed" }],
+      "Next": "ScheduleGroundContact"
+    },
+    "ScheduleGroundContact": {
+      "Type": "Task",
+      "Resource": "${ScheduleGroundContactFunctionArn}",
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "MissionControlFailed" }],
+      "Next": "UploadMissionCommands"
+    },
+    "UploadMissionCommands": {
+      "Type": "Task",
+      "Resource": "${UploadMissionCommandsFunctionArn}",
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "MissionControlFailed" }],
+      "Next": "MonitorMissionPhase"
+    },
+    "MonitorMissionPhase": {
+      "Type": "Task",
+      "Resource": "${MonitorMissionPhaseFunctionArn}",
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "MissionControlFailed" }],
+      "Next": "GenerateMissionReport"
+    },
+    "GenerateMissionReport": {
+      "Type": "Task",
+      "Resource": "${GenerateMissionReportFunctionArn}",
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "MissionControlFailed" }],
+      "Next": "MissionCycleSucceeded"
+    },
+    "MissionCycleSucceeded": {
+      "Type": "Succeed"
+    },
+    "MissionControlFailed": {
+      "Type": "Fail",
+      "Error": "MissionControlError",
+      "Cause": "Mission control operations workflow failed"
+    }
+  }
+}

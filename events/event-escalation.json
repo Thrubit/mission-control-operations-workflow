@@ -1,0 +1,18 @@
+{
+  "spacecraftId": "SC-HERMES-2",
+  "missionId": "HERMES-2-OPS",
+  "missionPhase": "SAFE_MODE",
+  "telemetrySource": "GS-FAIRBANKS",
+  "orbitEpoch": "2026-04-25T06:10:00Z",
+  "anomalyType": "UNEXPECTED_SAFE_MODE_ENTRY",
+  "anomalyNote": "Spacecraft entered safe mode autonomously following a watchdog timer trip in the onboard computer. Root cause under investigation. All subsystems show telemetry but attitude has drifted 8 degrees off nominal.",
+  "anomalies": [
+    {
+      "anomalyId": "ANO-HERMES-2-001",
+      "type": "WATCHDOG_TRIP",
+      "status": "OPEN",
+      "detectedAt": "2026-04-25T05:48:00Z"
+    }
+  ],
+  "missionDaysSinceLaunch": 67
+}
